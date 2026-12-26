@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Antrenmanım</string>
+    <string name="widget_label">Antrenmanım — Bugün ve Seri</string>
+    <string name="widget_description">Bugünün antrenmanını ve günlük serinizi ana ekranda gösterir.</string>
+</resources>

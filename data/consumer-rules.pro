@@ -1,0 +1,1 @@
+# Room & Serialization keep rules

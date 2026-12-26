@@ -1,0 +1,1 @@
+# UI module proguard rules
