@@ -85,6 +85,8 @@ fun AntrenmanimRootApp(
     nanoStatusText: String = "Kontrol ediliyor...",
     hasCloudApiKey: Boolean = false,
     maskedApiKey: String = "",
+    mineruTestStatus: String? = null,
+    onTestMinerUServer: (String) -> Unit = {},
     onSaveCloudApiKey: (String) -> Unit = {},
     onClearCloudApiKey: () -> Unit = {},
     onResolveDiscrepancy: (AnalysisDiscrepancy, DiscrepancyResolution) -> Unit = { _, _ -> },
@@ -94,6 +96,7 @@ fun AntrenmanimRootApp(
     daySuggestions: Map<Long, ProgressionSuggestion>,
     autoNavigateToImportToken: Int,
     onPickPdf: () -> Unit,
+    onImportMinerU: () -> Unit = {},
     onCreateManualDraft: () -> Unit,
     onUpdateDraft: (ParsedProgram) -> Unit,
     onSaveDraft: (ParsedProgram, () -> Unit) -> Unit,
@@ -161,6 +164,7 @@ fun AntrenmanimRootApp(
                         completedWeekdays = completedWeekdays,
                         reduceMotion = settings.reduceMotion,
                         onPickPdf = onPickPdf,
+                        onImportMinerU = onImportMinerU,
                         onCreateManual = onCreateManualDraft,
                         onOpenProgram = { id ->
                             onLoadProgramDetail(id)
@@ -330,6 +334,8 @@ fun AntrenmanimRootApp(
                         nanoStatusText = nanoStatusText,
                         hasCloudApiKey = hasCloudApiKey,
                         maskedApiKey = maskedApiKey,
+                        mineruTestStatus = mineruTestStatus,
+                        onTestMinerUServer = onTestMinerUServer,
                         onSaveCloudApiKey = onSaveCloudApiKey,
                         onClearCloudApiKey = onClearCloudApiKey,
                         onUpdateSettings = onUpdateSettings,

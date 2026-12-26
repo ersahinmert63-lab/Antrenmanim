@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -25,7 +26,10 @@ data class AppSettings(
     val shaderEnabled: Boolean = true,
     // Bulut Gemini AI (varsayılan KAPALI, ilk kullanımda açık onay gerektirir)
     val cloudAiEnabled: Boolean = false,
-    val cloudAiConsentAccepted: Boolean = false
+    val cloudAiConsentAccepted: Boolean = false,
+    // İsteğe bağlı yerel Wi-Fi MinerU FastAPI sunucusu (varsayılan KAPALI)
+    val mineruServerEnabled: Boolean = false,
+    val mineruServerUrl: String = ""
 )
 
 class SettingsDataStore(private val context: Context) {
@@ -40,6 +44,8 @@ class SettingsDataStore(private val context: Context) {
         val SHADER_ENABLED = booleanPreferencesKey("shader_enabled")
         val CLOUD_AI_ENABLED = booleanPreferencesKey("cloud_ai_enabled")
         val CLOUD_AI_CONSENT = booleanPreferencesKey("cloud_ai_consent_accepted")
+        val MINERU_SERVER_ENABLED = booleanPreferencesKey("mineru_server_enabled")
+        val MINERU_SERVER_URL = stringPreferencesKey("mineru_server_url")
         val SELECTED_DAY_ID = longPreferencesKey("selected_day_id")
     }
 
@@ -67,7 +73,9 @@ class SettingsDataStore(private val context: Context) {
             reduceMotion = prefs[Keys.REDUCE_MOTION] ?: false,
             shaderEnabled = prefs[Keys.SHADER_ENABLED] ?: true,
             cloudAiEnabled = prefs[Keys.CLOUD_AI_ENABLED] ?: false,
-            cloudAiConsentAccepted = prefs[Keys.CLOUD_AI_CONSENT] ?: false
+            cloudAiConsentAccepted = prefs[Keys.CLOUD_AI_CONSENT] ?: false,
+            mineruServerEnabled = prefs[Keys.MINERU_SERVER_ENABLED] ?: false,
+            mineruServerUrl = prefs[Keys.MINERU_SERVER_URL] ?: ""
         )
     }
 
@@ -82,6 +90,8 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.SHADER_ENABLED] = settings.shaderEnabled
             prefs[Keys.CLOUD_AI_ENABLED] = settings.cloudAiEnabled
             prefs[Keys.CLOUD_AI_CONSENT] = settings.cloudAiConsentAccepted
+            prefs[Keys.MINERU_SERVER_ENABLED] = settings.mineruServerEnabled
+            prefs[Keys.MINERU_SERVER_URL] = settings.mineruServerUrl.trim()
         }
     }
 

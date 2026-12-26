@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -85,6 +86,7 @@ fun HomeScreen(
     completedWeekdays: Set<Int>,
     reduceMotion: Boolean,
     onPickPdf: () -> Unit,
+    onImportMinerU: () -> Unit = {},
     onCreateManual: () -> Unit,
     onOpenProgram: (Long) -> Unit,
     onStartTodayWorkout: (Long, Long) -> Unit,
@@ -229,6 +231,24 @@ fun HomeScreen(
                         .fillMaxWidth()
                 ) {
                     WeeklyStreakStrip(completedWeekdays = completedWeekdays)
+                }
+            }
+
+            // MinerU .md / .json içe aktarma kısayolu (opsiyonel doğruluk artırıcı katman)
+            item(key = "mineru_import_cta", contentType = "cta") {
+                PressScaleOutlinedButton(
+                    onClick = onImportMinerU,
+                    reduceMotion = reduceMotion,
+                    borderColor = GymColors.ElectricCyan.copy(alpha = 0.65f),
+                    contentColor = GymColors.ElectricCyan,
+                    modifier = Modifier
+                        .widthIn(max = 680.dp)
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Icon(Icons.Rounded.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("MinerU (.md / .json) İçe Aktar", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
             }
 

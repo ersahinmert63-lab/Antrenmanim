@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +38,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +61,8 @@ fun SettingsScreen(
     nanoStatusText: String = "Kontrol ediliyor...",
     hasCloudApiKey: Boolean = false,
     maskedApiKey: String = "",
+    mineruTestStatus: String? = null,
+    onTestMinerUServer: (String) -> Unit = {},
     onSaveCloudApiKey: (String) -> Unit = {},
     onClearCloudApiKey: () -> Unit = {},
     onUpdateSettings: (AppSettings) -> Unit,
@@ -67,7 +71,14 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     var apiKeyInput by remember { mutableStateOf("") }
+    var mineruUrlInput by remember { mutableStateOf(settings.mineruServerUrl) }
     var showConsentDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(settings.mineruServerUrl) {
+        if (mineruUrlInput.isBlank() && settings.mineruServerUrl.isNotBlank()) {
+            mineruUrlInput = settings.mineruServerUrl
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -233,6 +244,90 @@ fun SettingsScreen(
                         contentPadding = PaddingValues(vertical = 10.dp)
                     ) {
                         Text("Anahtarı Şifreli Kaydet")
+                    }
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(GymRadii.Card),
+                color = GymColors.Surface,
+                border = BorderStroke(1.dp, GymColors.Outline)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Rounded.Lan, contentDescription = null, tint = GymColors.ElectricCyan, modifier = Modifier.size(18.dp))
+                            Text("MinerU Yerel Sunucu", style = MaterialTheme.typography.titleLarge, color = GymColors.TextPrimary)
+                        }
+                        NeonBadge(text = "Yerel Wi-Fi", color = GymColors.ElectricCyan)
+                    }
+
+                    SettingSwitchRow(
+                        "Aynı Wi-Fi'de MinerU Kullan",
+                        "Varsayılan kapalıdır. PDF yüklerken Mac'teki yerel FastAPI sunucusunu dener, ulaşılamazsa cihaz içi analiz çalışır.",
+                        settings.mineruServerEnabled
+                    ) {
+                        onUpdateSettings(
+                            settings.copy(
+                                mineruServerEnabled = it,
+                                mineruServerUrl = mineruUrlInput.trim()
+                            )
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = mineruUrlInput,
+                        onValueChange = { mineruUrlInput = it },
+                        label = { Text("Sunucu Adresi") },
+                        placeholder = { Text("http://192.168.1.20:8766") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(GymRadii.Button)
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        PressScaleOutlinedButton(
+                            onClick = {
+                                onUpdateSettings(settings.copy(mineruServerUrl = mineruUrlInput.trim()))
+                            },
+                            enabled = mineruUrlInput.isNotBlank(),
+                            reduceMotion = settings.reduceMotion,
+                            borderColor = GymColors.ElectricCyan,
+                            contentColor = GymColors.ElectricCyan,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(vertical = 10.dp)
+                        ) {
+                            Text("Kaydet", maxLines = 1)
+                        }
+
+                        PressScaleButton(
+                            onClick = {
+                                val trimmed = mineruUrlInput.trim()
+                                onUpdateSettings(settings.copy(mineruServerUrl = trimmed))
+                                onTestMinerUServer(trimmed)
+                            },
+                            enabled = mineruUrlInput.isNotBlank(),
+                            reduceMotion = settings.reduceMotion,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(vertical = 10.dp)
+                        ) {
+                            Text("Test Et", maxLines = 1)
+                        }
+                    }
+
+                    if (!mineruTestStatus.isNullOrBlank()) {
+                        Text(
+                            text = mineruTestStatus,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (mineruTestStatus.startsWith("Bağlantı başarılı")) GymColors.SuccessGreen else GymColors.AmberWarning
+                        )
                     }
                 }
             }

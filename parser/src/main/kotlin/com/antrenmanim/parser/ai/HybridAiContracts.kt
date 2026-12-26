@@ -86,7 +86,9 @@ data class AnalysisDiscrepancy(
 enum class AnalysisSourceLabel(val labelTr: String) {
     RULE_BASED("Kural Tabanlı"),
     GEMINI_NANO("Gemini Nano (Cihaz İçi)"),
-    GEMINI_CLOUD("Gemini Bulut")
+    GEMINI_CLOUD("Gemini Bulut"),
+    MINERU_IMPORT("MinerU Çıktısı"),
+    MINERU_SERVER("MinerU Yerel Sunucu")
 }
 
 data class HybridAnalysisResult(

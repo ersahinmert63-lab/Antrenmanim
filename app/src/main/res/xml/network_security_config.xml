@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Yalnızca aynı Wi-Fi yerel ağındaki (LAN) MinerU FastAPI sunucusuna HTTP izni için -->
+    <!-- Uygulama kodu MinerULocalClient.isPrivateLanUrl() ile yalnızca özel IP/localhost adreslerine izin verir -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

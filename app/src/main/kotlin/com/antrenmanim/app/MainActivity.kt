@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antrenmanim.app.ai.GeminiCloudAnalyzer
 import com.antrenmanim.app.ai.GeminiNanoAnalyzer
 import com.antrenmanim.app.ai.SecureApiKeyStore
+import com.antrenmanim.app.mineru.MinerULocalClient
 import com.antrenmanim.app.pdf.PdfDocumentExtractor
 import com.antrenmanim.app.widget.WidgetStateStore
 import com.antrenmanim.data.engine.ProgressionSuggestion
@@ -39,6 +40,8 @@ import com.antrenmanim.data.repository.ExerciseProgressPoint
 import com.antrenmanim.data.repository.WorkoutRepository
 import com.antrenmanim.data.settings.AppSettings
 import com.antrenmanim.data.settings.SettingsDataStore
+import com.antrenmanim.parser.MinerUOutputParser
+import com.antrenmanim.parser.WorkoutPdfParser
 import com.antrenmanim.parser.ai.AnalysisDiscrepancy
 import com.antrenmanim.parser.ai.AnalysisSourceLabel
 import com.antrenmanim.parser.ai.HybridWorkoutAnalyzer
@@ -72,6 +75,7 @@ class MainActivity : ComponentActivity() {
         val secureKeyStore = SecureApiKeyStore(applicationContext)
         val nanoAnalyzer = GeminiNanoAnalyzer()
         val hybridAnalyzer = HybridWorkoutAnalyzer()
+        val minerUParser = MinerUOutputParser()
 
         setContent {
             AntrenmanimTheme {
@@ -101,6 +105,7 @@ class MainActivity : ComponentActivity() {
                 var nanoStatusText by remember { mutableStateOf("Kontrol ediliyor...") }
                 var hasCloudKey by remember { mutableStateOf(secureKeyStore.hasApiKey()) }
                 var maskedCloudKey by remember { mutableStateOf(secureKeyStore.maskedKeyPreview()) }
+                var mineruTestStatus by remember { mutableStateOf<String?>(null) }
                 var importToken by remember { mutableIntStateOf(0) }
 
                 LaunchedEffect(Unit) {
@@ -150,6 +155,51 @@ class MainActivity : ComponentActivity() {
                         isExtractingPdf = true
                         try {
                             val currentSettings = settingsStore.settingsFlow.first()
+                            var mineruFallbackNotice: String? = null
+
+                            // Opsiyonel: Ayarlar'da yerel Wi-Fi MinerU sunucusu açıksa önce onu dene
+                            if (currentSettings.mineruServerEnabled && currentSettings.mineruServerUrl.isNotBlank()) {
+                                val (pdfFileName, pdfBytes) = withContext(Dispatchers.IO) {
+                                    val resolved = contentResolver.query(
+                                        uri,
+                                        arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                                        null, null, null
+                                    )?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "program.pdf"
+                                    val rawBytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                    resolved to rawBytes
+                                }
+                                if (pdfBytes != null) {
+                                    val serverResult = MinerULocalClient.parsePdf(
+                                        baseUrl = currentSettings.mineruServerUrl,
+                                        pdfBytes = pdfBytes,
+                                        fileName = pdfFileName
+                                    )
+                                    val parsedResp = serverResult.getOrNull()
+                                    if (parsedResp != null) {
+                                        val hash = WorkoutPdfParser.sha256Hex(pdfBytes)
+                                        val parsed = minerUParser.parseAuto(
+                                            rawText = parsedResp.rawEnvelopeJson,
+                                            fileName = parsedResp.fileName,
+                                            sourceHash = hash
+                                        )
+                                        val duplicate = repository.findProgramByHash(hash)
+                                        draftProgram = parsed
+                                        draftFileName = parsedResp.fileName
+                                        duplicateProgramName = duplicate?.name
+                                        draftAnalysisSource = AnalysisSourceLabel.MINERU_SERVER
+                                        draftStatusNotice = "Yerel MinerU sunucusuyla ayrıştırıldı (${parsed.days.size} gün, ${parsed.days.sumOf { it.exercises.size }} hareket)."
+                                        draftDiscrepancies = emptyList()
+                                        isManualDraft = false
+                                        editingProgramId = null
+                                        draftInitialDayIndex = 0
+                                        importToken++
+                                        return@launch
+                                    } else {
+                                        mineruFallbackNotice = "Yerel MinerU sunucusuna ulaşılamadı; cihaz içi analiz kullanıldı."
+                                    }
+                                }
+                            }
+
                             val extractedDoc = pdfExtractor.extractPages(uri)
                             val cloudAnalyzer = GeminiCloudAnalyzer(
                                 keyStore = secureKeyStore,
@@ -169,7 +219,7 @@ class MainActivity : ComponentActivity() {
                             draftFileName = extractedDoc.fileName
                             duplicateProgramName = duplicate?.name
                             draftAnalysisSource = hybridResult.sourceLabel
-                            draftStatusNotice = hybridResult.statusNotice
+                            draftStatusNotice = listOfNotNull(mineruFallbackNotice, hybridResult.statusNotice).joinToString(" • ").ifBlank { null }
                             draftDiscrepancies = hybridResult.discrepancies
                             isManualDraft = false
                             editingProgramId = null
@@ -179,6 +229,54 @@ class MainActivity : ComponentActivity() {
                             Toast.makeText(
                                 this@MainActivity,
                                 "PDF okunamadı: ${t.message ?: "Bilinmeyen hata"}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } finally {
+                            isExtractingPdf = false
+                        }
+                    }
+                }
+
+                // MinerU çıktısı (.md / .json) Seçici (SAF)
+                val mineruPickerLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.OpenDocument()
+                ) { uri: Uri? ->
+                    if (uri == null) return@rememberLauncherForActivityResult
+                    scope.launch {
+                        isExtractingPdf = true
+                        try {
+                            val (fileName, bytes) = withContext(Dispatchers.IO) {
+                                val resolved = contentResolver.query(
+                                    uri,
+                                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                                    null, null, null
+                                )?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: "mineru_output.md"
+                                val rawBytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                    ?: error("Dosya okunamadı.")
+                                resolved to rawBytes
+                            }
+                            val text = bytes.toString(Charsets.UTF_8)
+                            val hash = WorkoutPdfParser.sha256Hex(bytes)
+                            val parsed = minerUParser.parseAuto(
+                                rawText = text,
+                                fileName = fileName,
+                                sourceHash = hash
+                            )
+                            val duplicate = repository.findProgramByHash(hash)
+                            draftProgram = parsed
+                            draftFileName = fileName
+                            duplicateProgramName = duplicate?.name
+                            draftAnalysisSource = AnalysisSourceLabel.MINERU_IMPORT
+                            draftStatusNotice = "MinerU çıktısı ayrıştırıldı (${parsed.days.size} gün, ${parsed.days.sumOf { it.exercises.size }} hareket)."
+                            draftDiscrepancies = emptyList()
+                            isManualDraft = false
+                            editingProgramId = null
+                            draftInitialDayIndex = 0
+                            importToken++
+                        } catch (t: Throwable) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "MinerU dosyası okunamadı: ${t.message ?: "Bilinmeyen hata"}",
                                 Toast.LENGTH_LONG
                             ).show()
                         } finally {
@@ -254,6 +352,14 @@ class MainActivity : ComponentActivity() {
                         nanoStatusText = nanoStatusText,
                         hasCloudApiKey = hasCloudKey,
                         maskedApiKey = maskedCloudKey,
+                        mineruTestStatus = mineruTestStatus,
+                        onTestMinerUServer = { url ->
+                            scope.launch {
+                                mineruTestStatus = "Bağlantı test ediliyor..."
+                                val res = MinerULocalClient.checkHealth(url)
+                                mineruTestStatus = res.getOrElse { it.message ?: "Bağlantı hatası" }
+                            }
+                        },
                         onSaveCloudApiKey = { rawKey ->
                             secureKeyStore.saveApiKey(rawKey)
                             hasCloudKey = secureKeyStore.hasApiKey()
@@ -278,6 +384,9 @@ class MainActivity : ComponentActivity() {
                         autoNavigateToImportToken = importToken,
                         onPickPdf = {
                             pdfPickerLauncher.launch(arrayOf("application/pdf"))
+                        },
+                        onImportMinerU = {
+                            mineruPickerLauncher.launch(arrayOf("application/json", "text/markdown", "text/plain", "*/*"))
                         },
                         onCreateManualDraft = {
                             draftProgram = ParsedProgram(

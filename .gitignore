@@ -32,3 +32,9 @@ captures/
 # OS files
 .DS_Store
 Thumbs.db
+
+# MinerU local Python environment & conversion outputs
+.mineru-venv/
+cikti/
+mineru-server/__pycache__/
+*.pyc

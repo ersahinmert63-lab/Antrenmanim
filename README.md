@@ -31,6 +31,27 @@ Offline-first, **calisthenics** odaklı Android antrenman ve akıllı PDF ayrı�
 - Android Studio (güncel) / JDK 17+
 - Android SDK `compileSdk = 35`, `minSdk = 26`, `targetSdk = 35`
 
+## Opsiyonel: MinerU 4.x Entegrasyonu (Mac)
+
+[opendatalab/MinerU](https://github.com/opendatalab/MinerU) Python (`3.11–3.14`) tabanlı ve büyük model ağırlıklı (~2.7 GB venv + model) bir araç olduğu için Android APK'ya doğrudan gömülmez. Bunun yerine Mac'te izole Python 3.12 sanal ortamında çalıştırılır:
+
+```bash
+# Kurulum (Mac)
+/opt/homebrew/bin/python3.12 -m venv .mineru-venv
+.mineru-venv/bin/pip install --upgrade pip
+.mineru-venv/bin/pip install -U "mineru>=4.0,<5" fastapi uvicorn python-multipart
+
+# PDF'i cikti/<dosya>.md ve cikti/<dosya>.json olarak dönüştürme
+./pdf-cevir.sh /yol/program.pdf
+
+# (İsteğe bağlı) Aynı Wi-Fi'deki telefon için yerel FastAPI sunucusu (sadece LAN IP'lerine açık)
+./mineru-sunucu.sh
+```
+
+Android tarafında iki kullanım yolu bulunur:
+1. Ana ekrandaki **`MinerU (.md / .json) İçe Aktar`** butonuyla dönüştürülen dosyayı seçme.
+2. **`Ayarlar > MinerU Yerel Sunucu`** (varsayılan kapalı) üzerinden Mac'in yerel Wi-Fi adresini (`http://192.168.x.x:8766`) kaydedip doğrulama. Sunucuya ulaşılamazsa mevcut cihaz içi PDF/OCR + AI analizi otomatik devreye girer.
+
 ## Derleme ve Test
 
 ```bash
